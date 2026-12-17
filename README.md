@@ -126,7 +126,7 @@ O chart traz uma senha de desenvolvimento (`postgres.auth.password` em `values.y
 helm install guess-game k8s/guess-game -n guess-game --create-namespace --set postgres.auth.password=<senha>
 ```
 
-A senha só pode ter letras, números, `-` e `_`: o backend monta a URL de conexão sem escapar a senha, e o chart recusa outros caracteres. Trocar a senha depois da primeira instalação não altera o banco já inicializado (o PGDATA existente prevalece); defina a senha já na primeira instalação.
+A senha deve começar por letra e ter só letras, números, `-` e `_`, e não pode ser `true`, `false`, `null`, `NaN` nem `Infinity`: o backend monta a URL de conexão sem escapar a senha, e o Flask lê as variáveis `FLASK_*` como JSON (`1e5` viraria o número 100000.0). O chart recusa o que não cumprir isso. Trocar a senha depois da primeira instalação não altera o banco já inicializado (o PGDATA existente prevalece); defina a senha já na primeira instalação.
 
 ## Construir as imagens (só para quem mantém)
 
@@ -152,6 +152,7 @@ O script constrói e publica backend e frontend para `linux/amd64` e `linux/arm6
   kubectl rollout restart deploy/guess-game-backend -n guess-game
   ```
 
+- O backend imprime a configuração do Flask ao iniciar (`print(app.config)` em `create_app()`), e isso inclui a senha do banco: ela aparece em `kubectl logs` dos pods do backend. Como o código do jogo não é alterado, a mitigação é restringir quem tem permissão de ler logs no namespace (RBAC) e usar a senha de desenvolvimento só em ambiente de estudo.
 - A imagem oficial do NGINX roda o processo master como root para escutar na porta 80; por isso o pod do frontend não usa `runAsNonRoot` (mantém `allowPrivilegeEscalation: false` e o seccomp padrão). O backend roda como UID 10001 sem capabilities.
 
 ## Remover

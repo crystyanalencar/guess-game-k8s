@@ -19,8 +19,9 @@ postgres:
     username: guess
     database: guessgame
     # Senha de DESENVOLVIMENTO. Em outro ambiente: --set postgres.auth.password=<senha>.
-    # Só letras, números, "-" e "_": o backend monta a URL de conexão sem escapar a senha,
-    # então caracteres como @ : / ? # quebrariam a conexão. O chart recusa outros caracteres.
+    # Começa por letra; só letras, números, "-" e "_": o backend monta a URL de conexão sem
+    # escapar a senha (@ : / ? # quebrariam a conexão) e o Flask lê FLASK_* como JSON (1e5 ou
+    # true virariam número/booleano). O chart recusa o que não cumprir isso.
     # Trocar a senha depois da 1ª instalação NÃO altera o banco já inicializado (o PGDATA
     # existente prevalece); só o Secret e os pods do backend mudam.
     password: guessgame-dev
