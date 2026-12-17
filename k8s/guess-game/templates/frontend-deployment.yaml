@@ -17,6 +17,21 @@ spec:
     spec:
       securityContext:
         {{- toYaml .Values.frontend.podSecurityContext | nindent 8 }}
+      initContainers:
+        # O NGINX resolve o host do proxy_pass ao iniciar e encerra se o nome não existir. Logo
+        # depois de criar o cluster o CoreDNS pode ainda não responder; esperar o nome do Service
+        # do backend resolver evita um restart do frontend na primeira subida.
+        - name: wait-for-dns
+          image: {{ include "guess-game.image" .Values.frontend.image | quote }}
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - until nslookup {{ include "guess-game.backend.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local >/dev/null 2>&1; do echo "aguardando o DNS do cluster"; sleep 2; done
+          securityContext:
+            {{- toYaml .Values.frontend.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.frontend.waitForDns.resources | nindent 12 }}
       containers:
         - name: frontend
           image: {{ include "guess-game.image" .Values.frontend.image | quote }}

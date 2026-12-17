@@ -27,13 +27,15 @@ spec:
       initContainers:
         # O backend conecta no banco ao iniciar e cai se ele não estiver pronto; esperar aqui
         # evita CrashLoopBackOff na primeira subida (o initdb do Postgres leva alguns segundos).
+        # -U é obrigatório: o contêiner roda com UID 10001, que não existe no /etc/passwd da imagem
+        # do Postgres, e sem usuário explícito o pg_isready nem tenta conectar ("no attempt").
         - name: wait-for-postgres
           image: {{ include "guess-game.image" .Values.postgres.image | quote }}
           imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
           command:
             - sh
             - -c
-            - until pg_isready -h {{ include "guess-game.postgres.fullname" . }} -p 5432; do echo "aguardando o postgres"; sleep 2; done
+            - until pg_isready -h {{ include "guess-game.postgres.fullname" . }} -p 5432 -U {{ $auth.username }} -d {{ $auth.database }}; do echo "aguardando o postgres"; sleep 2; done
           securityContext:
             {{- toYaml .Values.backend.containerSecurityContext | nindent 12 }}
           resources:
