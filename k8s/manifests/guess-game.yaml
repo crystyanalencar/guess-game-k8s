@@ -288,13 +288,15 @@ spec:
       initContainers:
         # O backend conecta no banco ao iniciar e cai se ele não estiver pronto; esperar aqui
         # evita CrashLoopBackOff na primeira subida (o initdb do Postgres leva alguns segundos).
+        # -U é obrigatório: o contêiner roda com UID 10001, que não existe no /etc/passwd da imagem
+        # do Postgres, e sem usuário explícito o pg_isready nem tenta conectar ("no attempt").
         - name: wait-for-postgres
           image: "postgres:17.9-alpine"
           imagePullPolicy: IfNotPresent
           command:
             - sh
             - -c
-            - until pg_isready -h guess-game-postgres -p 5432; do echo "aguardando o postgres"; sleep 2; done
+            - until pg_isready -h guess-game-postgres -p 5432 -U guess -d guessgame; do echo "aguardando o postgres"; sleep 2; done
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -403,6 +405,26 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        # O NGINX resolve o host do proxy_pass ao iniciar e encerra se o nome não existir. Logo
+        # depois de criar o cluster o CoreDNS pode ainda não responder; esperar o nome do Service
+        # do backend resolver evita um restart do frontend na primeira subida.
+        - name: wait-for-dns
+          image: "crystyan/guess-frontend:1.0.0"
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - until nslookup guess-game-backend.guess-game.svc.cluster.local >/dev/null 2>&1; do echo "aguardando o DNS do cluster"; sleep 2; done
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            limits:
+              cpu: 50m
+              memory: 32Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi
       containers:
         - name: frontend
           image: "crystyan/guess-frontend:1.0.0"
