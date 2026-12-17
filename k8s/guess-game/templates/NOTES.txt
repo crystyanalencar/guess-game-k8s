@@ -1,0 +1,23 @@
+guess-game {{ .Chart.AppVersion }} instalado na release "{{ .Release.Name }}" (namespace {{ .Release.Namespace }}).
+
+Acompanhe a subida:
+  kubectl get pods -n {{ .Release.Namespace }} -w
+
+Acesso ao jogo:
+{{- if eq .Values.frontend.service.type "NodePort" }}
+  Com o cluster k3d de k8s/k3d-cluster.yaml (porta 8080 -> {{ .Values.frontend.service.nodePort }}):
+    http://localhost:8080
+{{- end }}
+  Alternativa (qualquer cluster):
+    kubectl port-forward svc/{{ include "guess-game.frontend.fullname" . }} 8080:{{ .Values.frontend.service.port }} -n {{ .Release.Namespace }}
+    http://localhost:8080
+{{- if .Values.backend.autoscaling.enabled }}
+
+HPA do backend ({{ .Values.backend.autoscaling.minReplicas }} a {{ .Values.backend.autoscaling.maxReplicas }} réplicas, CPU alvo {{ .Values.backend.autoscaling.targetCPUUtilizationPercentage }}%):
+  kubectl get hpa -n {{ .Release.Namespace }} -w
+{{- end }}
+{{- if eq .Values.postgres.auth.password "guessgame-dev" }}
+
+ATENÇÃO: o Postgres usa a senha de desenvolvimento do values.yaml.
+Em outro ambiente: --set postgres.auth.password=<senha> (só letras, números, - e _).
+{{- end }}

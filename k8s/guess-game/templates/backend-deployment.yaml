@@ -1,0 +1,87 @@
+{{- $auth := .Values.postgres.auth }}
+{{- $port := int .Values.backend.port }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "guess-game.backend.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "guess-game.labels" (dict "ctx" . "component" "backend") | nindent 4 }}
+spec:
+  {{- if not .Values.backend.autoscaling.enabled }}
+  replicas: {{ .Values.backend.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "guess-game.selectorLabels" (dict "ctx" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "guess-game.labels" (dict "ctx" . "component" "backend") | nindent 8 }}
+      annotations:
+        # Muda quando a senha muda, forçando novo rollout (o backend lê a senha só ao iniciar).
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.backend.podSecurityContext | nindent 8 }}
+      initContainers:
+        # O backend conecta no banco ao iniciar e cai se ele não estiver pronto; esperar aqui
+        # evita CrashLoopBackOff na primeira subida (o initdb do Postgres leva alguns segundos).
+        - name: wait-for-postgres
+          image: {{ include "guess-game.image" .Values.postgres.image | quote }}
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+            - until pg_isready -h {{ include "guess-game.postgres.fullname" . }} -p 5432; do echo "aguardando o postgres"; sleep 2; done
+          securityContext:
+            {{- toYaml .Values.backend.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.waitForPostgres.resources | nindent 12 }}
+      containers:
+        - name: backend
+          image: {{ include "guess-game.image" .Values.backend.image | quote }}
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.backend.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ $port }}
+          env:
+            - name: FLASK_DB_TYPE
+              value: postgres
+            - name: FLASK_DB_HOST
+              value: {{ include "guess-game.postgres.fullname" . | quote }}
+            - name: FLASK_DB_PORT
+              value: "5432"
+            - name: FLASK_DB_NAME
+              value: {{ $auth.database | quote }}
+            - name: FLASK_DB_USER
+              value: {{ $auth.username | quote }}
+            - name: FLASK_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.postgres.secretName" . }}
+                  key: POSTGRES_PASSWORD
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.backend.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.backend.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.backend.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.readiness.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: {{ .Values.backend.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.backend.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.backend.probes.liveness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}

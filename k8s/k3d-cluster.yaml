@@ -1,0 +1,21 @@
+# Cluster k3d do trabalho. Uso (da raiz do repositório):
+#   k3d cluster create --config k8s/k3d-cluster.yaml
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: guess-game
+servers: 1
+agents: 0
+image: rancher/k3s:v1.35.5-k3s1
+ports:
+  # localhost:8080 -> NodePort 30080 do Service do frontend
+  - port: 8080:30080
+    nodeFilters:
+      - server:0
+options:
+  k3s:
+    extraArgs:
+      # Ingress não é usado (acesso por NodePort); sem o Traefik o cluster sobe mais leve.
+      - arg: --disable=traefik
+        nodeFilters:
+          - server:0

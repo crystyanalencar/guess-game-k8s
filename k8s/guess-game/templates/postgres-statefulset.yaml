@@ -1,0 +1,91 @@
+{{- $auth := .Values.postgres.auth }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "guess-game.postgres.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "guess-game.labels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  # Banco único: mais de uma réplica exigiria replicação, que está fora do escopo.
+  replicas: 1
+  serviceName: {{ include "guess-game.postgres.headlessName" . }}
+  selector:
+    matchLabels:
+      {{- include "guess-game.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "guess-game.labels" (dict "ctx" . "component" "postgres") | nindent 8 }}
+    spec:
+      securityContext:
+        {{- toYaml .Values.postgres.podSecurityContext | nindent 8 }}
+      containers:
+        - name: postgres
+          image: {{ include "guess-game.image" .Values.postgres.image | quote }}
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.postgres.containerSecurityContext | nindent 12 }}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: {{ $auth.username | quote }}
+            - name: POSTGRES_DB
+              value: {{ $auth.database | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "guess-game.postgres.secretName" . }}
+                  key: POSTGRES_PASSWORD
+            # Subpasta do volume: a raiz do volume pode ter lost+found, e o initdb recusa
+            # um diretório de dados não vazio.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          # TCP em 127.0.0.1: durante o initdb o entrypoint sobe um servidor temporário só em
+          # socket Unix; testar por TCP evita declarar "pronto" antes do servidor definitivo.
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", {{ $auth.username | quote }}, "-d", {{ $auth.database | quote }}]
+            periodSeconds: 5
+            failureThreshold: 30
+            timeoutSeconds: 3
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", {{ $auth.username | quote }}, "-d", {{ $auth.database | quote }}]
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", {{ $auth.username | quote }}, "-d", {{ $auth.database | quote }}]
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: schema
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: schema
+          configMap:
+            name: {{ include "guess-game.postgres.fullname" . }}-schema
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "guess-game.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 10 }}
+      spec:
+        accessModes:
+          {{- toYaml .Values.postgres.persistence.accessModes | nindent 10 }}
+        {{- with .Values.postgres.persistence.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.persistence.size }}

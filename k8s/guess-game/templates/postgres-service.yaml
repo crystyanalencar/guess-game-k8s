@@ -1,0 +1,34 @@
+# Headless: dá identidade DNS estável ao pod do StatefulSet (spec.serviceName).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "guess-game.postgres.headlessName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "guess-game.labels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "guess-game.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+# ClusterIP normal, usado pelo backend: um IP virtual estável. O headless só devolve o IP do
+# pod, que muda quando o pod é recriado e fica em cache nos clientes; o Service comum não.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "guess-game.postgres.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "guess-game.labels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "guess-game.selectorLabels" (dict "ctx" . "component" "postgres") | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

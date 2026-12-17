@@ -1,0 +1,8 @@
+# GERADO por scripts/render-manifests.sh — não editar à mão
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: guess-game
+  labels:
+    app.kubernetes.io/name: guess-game
+    app.kubernetes.io/part-of: guess-game

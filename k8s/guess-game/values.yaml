@@ -1,0 +1,168 @@
+# Valores padrão do chart guess-game.
+# Instalação:  helm install guess-game k8s/guess-game -n guess-game --create-namespace
+# Sobrescrever: helm upgrade --install ... --set postgres.auth.password=<senha>
+
+# Sobrescrevem o nome do chart / o prefixo dos recursos (padrão: nome da release).
+nameOverride: ""
+fullnameOverride: ""
+
+# ---------------------------------------------------------------------------
+# PostgreSQL (StatefulSet com 1 réplica: banco único, sem replicação)
+# ---------------------------------------------------------------------------
+postgres:
+  image:
+    repository: postgres
+    tag: "17.9-alpine"
+    pullPolicy: IfNotPresent
+
+  auth:
+    username: guess
+    database: guessgame
+    # Senha de DESENVOLVIMENTO. Em outro ambiente: --set postgres.auth.password=<senha>.
+    # Só letras, números, "-" e "_": o backend monta a URL de conexão sem escapar a senha,
+    # então caracteres como @ : / ? # quebrariam a conexão. O chart recusa outros caracteres.
+    # Trocar a senha depois da 1ª instalação NÃO altera o banco já inicializado (o PGDATA
+    # existente prevalece); só o Secret e os pods do backend mudam.
+    password: guessgame-dev
+
+  persistence:
+    size: 1Gi
+    # Vazio = usa a StorageClass padrão do cluster (local-path no k3s). O chart omite o campo
+    # nesse caso: storageClassName: "" literal desativaria o provisionamento dinâmico.
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # O entrypoint da imagem inicia como root (chown do PGDATA) e troca para o usuário postgres;
+  # por isso não se força runAsNonRoot aqui.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+
+# ---------------------------------------------------------------------------
+# Backend Flask
+# ---------------------------------------------------------------------------
+backend:
+  image:
+    repository: crystyan/guess-backend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+
+  # Só vale com autoscaling.enabled=false. Com o HPA ligado o campo spec.replicas é omitido
+  # do Deployment: o HPA passa a ser o dono da contagem e o helm upgrade não a reseta.
+  replicaCount: 2
+
+  port: 5000
+
+  # Imagem usada pelo initContainer que espera o Postgres aceitar conexões.
+  # O backend conecta no banco ao iniciar e cai se ele não estiver pronto.
+  waitForPostgres:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        cpu: 50m
+        memory: 32Mi
+
+  # requests de CPU são obrigatórios: o HPA calcula a utilização como uso / request.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+  # O Dockerfile cria o usuário com UID numérico 10001 (runAsNonRoot só valida UID numérico).
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  # startupProbe segura liveness/readiness até a primeira resposta de /health; tolera
+  # até failureThreshold * periodSeconds de inicialização lenta.
+  probes:
+    startup:
+      periodSeconds: 2
+      failureThreshold: 30
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 50
+    # Janela de estabilização antes de reduzir réplicas (padrão do Kubernetes: 300 s).
+    scaleDownStabilizationSeconds: 60
+
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# ---------------------------------------------------------------------------
+# Frontend (NGINX servindo o React e repassando /api/ ao backend)
+# ---------------------------------------------------------------------------
+frontend:
+  image:
+    repository: crystyan/guess-frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+
+  replicaCount: 2
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+  # Sem runAsNonRoot nem drop ALL: o master do NGINX oficial roda como root para escutar na
+  # porta 80 e trocar os workers para o usuário nginx (precisa de NET_BIND_SERVICE, SETUID,
+  # SETGID e CHOWN). Mesmo assim bloqueia escalada de privilégio e usa o seccomp padrão.
+  podSecurityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+
+  service:
+    # NodePort (padrão): o k3d mapeia localhost:8080 -> nó:30080. ClusterIP: use port-forward.
+    type: NodePort
+    port: 80
+    # Usado só com type=NodePort (faixa padrão 30000-32767).
+    nodePort: 30080
+
+# ---------------------------------------------------------------------------
+# NetworkPolicy: Postgres só recebe do backend; backend só recebe do frontend.
+# Egress não é restringido (os pods precisam do DNS do cluster).
+# ---------------------------------------------------------------------------
+networkPolicy:
+  enabled: true
