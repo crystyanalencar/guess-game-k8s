@@ -1,0 +1,8 @@
+# Lista de permissão (BuildKit usa este arquivo para docker/frontend/Dockerfile).
+*
+!app/frontend/package.json
+!app/frontend/package-lock.json
+!app/frontend/tsconfig.json
+!app/frontend/public
+!app/frontend/src
+!docker/frontend/default.conf.template

@@ -1,0 +1,31 @@
+# Template processado pelo entrypoint da imagem oficial do NGINX (envsubst) na inicialização:
+# ${BACKEND_URL} vem de variável de ambiente, então o endereço do backend muda sem rebuild.
+#
+# No Kubernetes, BACKEND_URL aponta para o Service do backend (ClusterIP estável). Quem distribui
+# as requisições entre os pods é o kube-proxy, então não há upstream com várias réplicas aqui.
+
+server {
+    listen 80;
+
+    # API: o React chama /api/create e /api/guess/<id>. A barra no fim do proxy_pass
+    # troca o prefixo /api/ por /, então o backend recebe /create e /guess/<id>.
+    location /api/ {
+        proxy_pass ${BACKEND_URL}/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # Probes do Kubernetes: responde sem tocar no backend nem no disco.
+    location = /healthz {
+        access_log off;
+        return 200 "ok\n";
+    }
+
+    # Frontend. O try_files devolve o index.html nas rotas do React Router (/maker, /breaker).
+    location / {
+        root /usr/share/nginx/html;
+        index index.html index.htm;
+        try_files $uri $uri/ /index.html;
+    }
+}

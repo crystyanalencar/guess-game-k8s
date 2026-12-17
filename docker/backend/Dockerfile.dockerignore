@@ -1,0 +1,9 @@
+# Lista de permissão (BuildKit usa este arquivo para docker/backend/Dockerfile).
+*
+!app/requirements.txt
+!app/run.py
+!app/guess
+!app/repository
+!docker/backend/constraints.txt
+**/__pycache__
+**/*.py[co]
