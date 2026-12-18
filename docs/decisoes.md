@@ -36,6 +36,10 @@ O backend escala de 2 a 5 réplicas por CPU, e o Deployment não declara `replic
 
 O Postgres só aceita tráfego do backend e o backend só do frontend. Escolhi isso para que o banco e a API não sejam alcançáveis por qualquer pod do cluster. Não restringi saída (egress), porque os pods precisam do DNS do cluster.
 
+## Nenhum pod como root
+
+Todos os pods rodam com usuário comum e atendem ao perfil `restricted` do Pod Security Standards. Escolhi isso para que uma falha na aplicação não dê acesso de root dentro do contêiner. No NGINX, liberei a porta 80 com um sysctl do próprio pod e montei volumes temporários nas pastas em que ele grava. Descartei trocar para a imagem `nginx-unprivileged`, que exigiria publicar outra imagem e mudar a porta.
+
 ## Init containers
 
 O backend espera o Postgres com um init container, e o frontend espera o DNS do cluster resolver o Service do backend. Escolhi isso porque o backend conecta ao banco ao iniciar e cai se ele não estiver pronto. Descartei confiar só nos restarts do Kubernetes, que deixariam a primeira subida cheia de `CrashLoopBackOff` e reinícios.

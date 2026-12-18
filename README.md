@@ -84,6 +84,27 @@ curl -i http://localhost:8080/healthz
 
 O Gateway deve aparecer com `PROGRAMMED` igual a `True`, e o `curl` deve responder `200`. O `port: 8000` do listener é a porta interna do Traefik; o Service dele a publica na 80, que o k3d mapeia para `localhost:8080`.
 
+## Nenhum pod roda como root
+
+Todos os contêineres, inclusive os de inicialização, usam `runAsNonRoot: true`, sem capabilities e sem escalada de privilégio. O Kubernetes recusa iniciar o contêiner se o usuário for o root.
+
+| Pod | Usuário |
+|---|---|
+| backend | UID 10001, criado no Dockerfile |
+| frontend | UID 101 (`nginx`) |
+| postgres | UID 70 (`postgres`) |
+
+Para conferir:
+
+```bash
+kubectl exec -n guess-game deploy/guess-game-backend -- id
+kubectl exec -n guess-game deploy/guess-game-frontend -- id
+kubectl exec -n guess-game guess-game-postgres-0 -- id
+kubectl label --dry-run=server --overwrite ns guess-game pod-security.kubernetes.io/enforce=restricted
+```
+
+O último comando só simula: ele verifica os pods contra o perfil `restricted`, o mais rígido do Pod Security Standards, e não deve mostrar nenhum `Warning`.
+
 ## Autoscaling (HPA)
 
 O HPA do backend usa CPU como métrica: alvo de 50% de utilização sobre o request de 100m de CPU de cada pod, entre 2 e 5 réplicas. Na redução há uma janela de estabilização de 60 s (o padrão do Kubernetes é 300 s). O Deployment do backend não declara `replicas` quando o HPA está ligado, para que o HPA seja o único dono da contagem.
@@ -168,7 +189,6 @@ O script constrói e publica backend e frontend para `linux/amd64` e `linux/arm6
   ```
 
 - O backend imprime a configuração do Flask ao iniciar (`print(app.config)` em `create_app()`), e isso inclui a senha do banco: ela aparece em `kubectl logs` dos pods do backend. Como o código do jogo não é alterado, a mitigação é restringir quem tem permissão de ler logs no namespace (RBAC) e usar a senha de desenvolvimento só em ambiente de estudo.
-- A imagem oficial do NGINX roda o processo master como root para escutar na porta 80; por isso o pod do frontend não usa `runAsNonRoot` (mantém `allowPrivilegeEscalation: false` e o seccomp padrão). O backend roda como UID 10001 sem capabilities.
 
 ## Remover
 
