@@ -1,14 +1,15 @@
 # guess-game-k8s
 
-O jogo de adivinhação da Unidade 1 (backend Flask, frontend React servido pelo NGINX e banco PostgreSQL) reimplementado em Kubernetes, rodando em um cluster k3d, com Helm chart, autoscaling (HPA) no backend e imagens publicadas no Docker Hub.
+O jogo de adivinhação da Unidade 1 (backend Flask, frontend React servido pelo NGINX e banco PostgreSQL) reimplementado em Kubernetes, rodando em um cluster k3d, com Helm chart, entrada por Gateway API, autoscaling (HPA) no backend e imagens publicadas no Docker Hub.
 
-## Rodar em 4 comandos
+## Rodar em 5 comandos
 
 Da raiz de uma máquina com Docker, k3d, kubectl e Helm:
 
 ```bash
 git clone https://github.com/crystyanalencar/guess-game-k8s.git && cd guess-game-k8s
 k3d cluster create --config k8s/k3d-cluster.yaml
+kubectl wait --for=create deploy/traefik -n kube-system --timeout=300s   # cerca de 1 min
 helm install guess-game k8s/guess-game -n guess-game --create-namespace
 kubectl get pods -n guess-game -w      # até tudo Running (1 a 2 min); Ctrl+C para sair
 ```
@@ -16,9 +17,11 @@ kubectl get pods -n guess-game -w      # até tudo Running (1 a 2 min); Ctrl+C p
 Quando todos os pods estiverem `Running` e `Ready`, abra **http://localhost:8080**.
 
 - Não é preciso `--recurse-submodules`: o submódulo `app/` (código do jogo) só serve para construir as imagens. O deploy usa as imagens já publicadas no Docker Hub (`crystyan/guess-backend:1.0.0` e `crystyan/guess-frontend:1.0.0`, multi-arquitetura amd64/arm64), sem rebuild.
-- Sem Helm: `kubectl apply -f k8s/manifests/` no lugar do terceiro comando. Os manifestos são gerados a partir do chart e produzem os mesmos objetos.
-- Sem o mapeamento de porta do k3d (ou em outro cluster): `kubectl port-forward svc/guess-game-frontend 8080:80 -n guess-game` e abrir http://localhost:8080. O comando fica em primeiro plano; use outro terminal para o resto.
-- Porta 8080 da máquina ocupada: edite `ports` em `k8s/k3d-cluster.yaml` (por exemplo, `8081:30080`) antes de criar o cluster e acesse a nova porta; ou use o port-forward em outra porta, `kubectl port-forward svc/guess-game-frontend 8081:80 -n guess-game`. Passar `--port` na linha de comando não substitui a porta do arquivo, soma-se a ela.
+- O `kubectl wait` espera o k3s instalar o Traefik e os tipos `Gateway` e `HTTPRoute`. Sem essa espera, a instalação falha com `no matches for kind "Gateway"`; basta esperar e repetir o comando.
+- Sem Helm: `kubectl apply -f k8s/manifests/` no lugar do `helm install`. Os manifestos são gerados a partir do chart e produzem os mesmos objetos.
+- Entradas reserva, que não passam pelo Gateway: o NodePort em http://localhost:30080, ou `kubectl port-forward svc/guess-game-frontend 8090:80 -n guess-game` e http://localhost:8090 (o comando fica em primeiro plano; use outro terminal para o resto).
+- Em cluster sem Gateway API: `helm install ... --set gateway.enabled=false` e uma das entradas reserva.
+- Porta 8080 ou 30080 da máquina ocupada: edite `ports` em `k8s/k3d-cluster.yaml` antes de criar o cluster, trocando só o número da esquerda (por exemplo, `8081:80`), e acesse a nova porta. Passar `--port` na linha de comando não substitui a porta do arquivo, soma-se a ela.
 
 ### Pré-requisitos (versões testadas)
 
@@ -47,20 +50,23 @@ Tudo no namespace `guess-game`. Os objetos estão em `k8s/guess-game/templates/`
 | HorizontalPodAutoscaler | `guess-game-backend` | Escala o backend de 2 a 5 réplicas (detalhes abaixo). |
 | PodDisruptionBudget | `guess-game-backend` | Mantém ao menos 1 pod do backend disponível em interrupções voluntárias (drain de nó, por exemplo). |
 | Deployment | `guess-game-frontend` | NGINX (`crystyan/guess-frontend:1.0.0`) servindo o build do React e repassando `/api/` ao Service do backend; 2 réplicas. |
-| Service (NodePort) | `guess-game-frontend` | Porta 80 do Service, NodePort 30080. O k3d mapeia `localhost:8080` para essa porta. |
+| Gateway | `guess-game` | Porta de entrada HTTP do sistema (Gateway API), executada pelo Traefik (`gatewayClassName: traefik`). |
+| HTTPRoute | `guess-game-frontend` | Regra de roteamento: tudo o que chega ao Gateway vai para o Service do frontend. |
+| Service (NodePort) | `guess-game-frontend` | Porta 80, destino da HTTPRoute. O NodePort 30080 é a entrada reserva, em `localhost:30080`. |
 | NetworkPolicy | `guess-game-postgres` | O Postgres só recebe tráfego (porta 5432) dos pods do backend. |
 | NetworkPolicy | `guess-game-backend` | O backend só recebe tráfego (porta 5000) dos pods do frontend. |
 | Init container | `wait-for-postgres` (no backend) | Espera o Postgres aceitar conexões antes de o backend iniciar; o backend conecta ao banco na inicialização e cai se ele não estiver pronto. |
 | Init container | `wait-for-dns` (no frontend) | Espera o DNS do cluster resolver o Service do backend; o NGINX resolve esse nome ao iniciar e encerra se ele não existir. |
 
-O cluster k3d (`k8s/k3d-cluster.yaml`) tem 1 nó server, mapeia `8080:30080` e desliga o Traefik (o acesso é por NodePort, não há Ingress). O metrics-server, usado pelo HPA, já vem no k3s.
+O cluster k3d (`k8s/k3d-cluster.yaml`) tem 1 nó server e mapeia duas portas: 8080 para o Traefik (Gateway) e 30080 para o NodePort. O Traefik já vem no k3s; o arquivo do cluster só liga nele a Gateway API, que vem desligada, e o k3s cria a GatewayClass `traefik`. O metrics-server, usado pelo HPA, já vem no k3s.
 
 ### Fluxo de uma requisição
 
 ```mermaid
 flowchart LR
-    N[Navegador] -->|localhost:8080| K[k3d: porta do nó 30080]
-    K --> SF[Service guess-game-frontend<br/>NodePort]
+    N[Navegador] -->|localhost:8080| T[Traefik<br/>Gateway guess-game]
+    T -->|HTTPRoute /| SF[Service guess-game-frontend]
+    N -.->|reserva: localhost:30080| SF
     SF --> F[Pods NGINX x2<br/>React + proxy /api]
     F -->|/api/| SB[Service guess-game-backend<br/>ClusterIP]
     SB -->|kube-proxy balanceia| B[Pods Flask<br/>HPA: 2 a 5]
@@ -68,6 +74,15 @@ flowchart LR
     SP --> P[StatefulSet postgres]
     P --> V[(PVC local-path)]
 ```
+
+### Conferir o Gateway
+
+```bash
+kubectl get gateway,httproute -n guess-game
+curl -i http://localhost:8080/healthz
+```
+
+O Gateway deve aparecer com `PROGRAMMED` igual a `True`, e o `curl` deve responder `200`. O `port: 8000` do listener é a porta interna do Traefik; o Service dele a publica na 80, que o k3d mapeia para `localhost:8080`.
 
 ## Autoscaling (HPA)
 
@@ -169,7 +184,7 @@ Prints da execução, em `docs/evidencias/`:
 
 <!--
 01-jogo.png: o jogo funcionando no navegador, em http://localhost:8080
-02-recursos.png: saída de kubectl get pods,svc,hpa,pvc -n guess-game
+02-recursos.png: saída de kubectl get pods,svc,hpa,pvc,gateway,httproute -n guess-game
 03-hpa-escalando.png: kubectl get hpa -w com a carga ligada, réplicas subindo até 5
 04-hpa-reduzindo.png: kubectl get hpa -w depois de parar a carga, réplicas voltando a 2
 -->
@@ -181,11 +196,11 @@ As decisões de projeto, com as falhas encontradas no caminho, estão em [docs/d
 ```
 .
 ├── k8s/                        # tudo o que é aplicado no cluster (exigido pelo enunciado)
-│   ├── k3d-cluster.yaml        # cluster k3d: 1 nó, porta 8080 -> NodePort 30080, sem Traefik
+│   ├── k3d-cluster.yaml        # cluster k3d: 1 nó, 8080 -> Gateway, 30080 -> NodePort
 │   ├── guess-game/             # Helm chart
 │   │   ├── Chart.yaml
-│   │   ├── values.yaml         # imagens, recursos, HPA, senha, NodePort
-│   │   └── templates/          # Deployments, StatefulSet, Services, HPA, PDB, NetworkPolicies...
+│   │   ├── values.yaml         # imagens, recursos, HPA, senha, Gateway, NodePort
+│   │   └── templates/          # Deployments, StatefulSet, Services, Gateway, HPA, PDB, NetworkPolicies...
 │   └── manifests/              # YAML puro gerado do chart (alternativa sem Helm)
 ├── docker/                     # Dockerfiles do backend e do frontend, template do NGINX
 ├── scripts/

@@ -165,11 +165,24 @@ frontend:
     allowPrivilegeEscalation: false
 
   service:
-    # NodePort (padrão): o k3d mapeia localhost:8080 -> nó:30080. ClusterIP: use port-forward.
+    # NodePort (padrão): entrada reserva, o k3d mapeia localhost:30080 -> nó:30080. A entrada
+    # principal é o Gateway, que funciona com qualquer tipo de Service.
     type: NodePort
     port: 80
     # Usado só com type=NodePort (faixa padrão 30000-32767).
     nodePort: 30080
+
+# ---------------------------------------------------------------------------
+# Gateway API: entrada principal do sistema (Gateway + HTTPRoute para o frontend)
+# ---------------------------------------------------------------------------
+gateway:
+  # Exige os CRDs da Gateway API e um controlador no cluster (k8s/k3d-cluster.yaml já os traz).
+  # Em cluster sem eles: --set gateway.enabled=false e acesso por NodePort ou port-forward.
+  enabled: true
+  className: traefik
+  # O Traefik só aceita listener com a porta de um entryPoint dele: "web" escuta na 8000 dentro
+  # do pod, e o Service do Traefik a publica na 80. Outro controlador usaria 80 aqui.
+  listenerPort: 8000
 
 # ---------------------------------------------------------------------------
 # NetworkPolicy: Postgres só recebe do backend; backend só recebe do frontend.

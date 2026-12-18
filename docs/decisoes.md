@@ -8,9 +8,9 @@ Criei um repositório separado para o trabalho e deixei a Unidade 1 intocada. O 
 
 O código do professor entra como submódulo em `app/`, apontando para o repositório original. Assim fica provado que o jogo não foi alterado, e o Dockerfile só copia o que o backend e o frontend usam. Descartei copiar o código para o meu repositório, que apagaria a origem.
 
-## Acesso por NodePort mapeado no k3d
+## Entrada por Gateway API, com NodePort de reserva
 
-O frontend é um Service NodePort (30080) e o `k3d-cluster.yaml` mapeia `localhost:8080` para ele. Escolhi porque a URL é fixa e não ocupa um terminal. Descartei o `port-forward` como caminho principal (prende um terminal) e o Ingress: o enunciado dispensa, e desliguei o Traefik para o cluster subir mais leve. O `port-forward` continua no README como alternativa.
+A entrada é um `Gateway` com uma `HTTPRoute` para o frontend, atendidos pelo Traefik que já vem no k3s. Escolhi a Gateway API por ser a sucessora do Ingress e usar o controlador que o cluster já tem, sem instalar mais nada. Descartei o Ingress NGINX, aposentado em março de 2026. Mantive o NodePort em outra porta para o jogo continuar acessível se o Gateway falhar. O custo é esperar cerca de 1 minuto pelo Traefik antes de instalar o chart.
 
 ## Helm chart, com manifestos gerados como plano B
 

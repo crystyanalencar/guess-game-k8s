@@ -4,13 +4,17 @@ Acompanhe a subida:
   kubectl get pods -n {{ .Release.Namespace }} -w
 
 Acesso ao jogo:
-{{- if eq .Values.frontend.service.type "NodePort" }}
-  Com o cluster k3d de k8s/k3d-cluster.yaml (porta 8080 -> {{ .Values.frontend.service.nodePort }}):
+{{- if .Values.gateway.enabled }}
+  Com o cluster k3d de k8s/k3d-cluster.yaml, pelo Gateway:
     http://localhost:8080
 {{- end }}
+{{- if eq .Values.frontend.service.type "NodePort" }}
+  Reserva, direto no NodePort do frontend:
+    http://localhost:{{ .Values.frontend.service.nodePort }}
+{{- end }}
   Alternativa (qualquer cluster):
-    kubectl port-forward svc/{{ include "guess-game.frontend.fullname" . }} 8080:{{ .Values.frontend.service.port }} -n {{ .Release.Namespace }}
-    http://localhost:8080
+    kubectl port-forward svc/{{ include "guess-game.frontend.fullname" . }} 8090:{{ .Values.frontend.service.port }} -n {{ .Release.Namespace }}
+    http://localhost:8090
 {{- if .Values.backend.autoscaling.enabled }}
 
 HPA do backend ({{ .Values.backend.autoscaling.minReplicas }} a {{ .Values.backend.autoscaling.maxReplicas }} réplicas, CPU alvo {{ .Values.backend.autoscaling.targetCPUUtilizationPercentage }}%):

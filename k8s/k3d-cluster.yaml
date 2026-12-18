@@ -8,14 +8,32 @@ servers: 1
 agents: 0
 image: rancher/k3s:v1.35.5-k3s1
 ports:
-  # localhost:8080 -> NodePort 30080 do Service do frontend
-  - port: 8080:30080
+  # Entrada principal: localhost:8080 -> Service do Traefik (porta 80), que atende o Gateway.
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer
+  # Entrada reserva, sem passar pelo Gateway: localhost:30080 -> NodePort 30080 do frontend.
+  - port: 30080:30080
     nodeFilters:
       - server:0
-options:
-  k3s:
-    extraArgs:
-      # Ingress não é usado (acesso por NodePort); sem o Traefik o cluster sobe mais leve.
-      - arg: --disable=traefik
-        nodeFilters:
-          - server:0
+files:
+  # O Traefik já vem no k3s, mas com a Gateway API desligada. O k3s aplica sozinho o que está na
+  # pasta de manifestos do nó, e o HelmChartConfig ajusta os valores do chart do Traefik.
+  - description: Liga a Gateway API no Traefik do k3s
+    destination: k3s-manifests-custom/traefik-gateway-api.yaml
+    nodeFilters:
+      - server:*
+    source: |
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: traefik
+        namespace: kube-system
+      spec:
+        valuesContent: |-
+          providers:
+            kubernetesGateway:
+              enabled: true
+          # O Gateway é criado pelo chart guess-game; dispensa o Gateway de exemplo do Traefik.
+          gateway:
+            enabled: false
