@@ -45,7 +45,7 @@ Tudo no namespace `guess-game`. Os objetos estão em `k8s/guess-game/templates/`
 | Service (ClusterIP) | `guess-game-postgres` | Endereço usado pelo backend para chegar ao banco (IP virtual estável). |
 | Secret | `guess-game-postgres-auth` | Senha do banco, lida pelo Postgres e pelo backend. |
 | ConfigMap | `guess-game-postgres-schema` | `01-schema.sql` com a tabela `game`, executado pelo Postgres na primeira inicialização; evita corrida de `CREATE TABLE` entre as réplicas do backend. |
-| Deployment | `guess-game-backend` | API Flask (`crystyan/guess-backend:1.0.0`), roda como UID 10001 sem privilégios; 2 a 5 réplicas, controladas pelo HPA. Probes de startup, readiness e liveness em `/health`. |
+| Deployment | `guess-game-backend` | API Flask (`crystyan/guess-backend:1.0.0`), roda como UID 10001 sem privilégios; 2 a 5 réplicas, controladas pelo HPA. Startup e readiness em `/health`; liveness pela porta TCP. |
 | Service (ClusterIP) | `guess-game-backend` | Balanceia (kube-proxy) as requisições entre os pods do backend. |
 | HorizontalPodAutoscaler | `guess-game-backend` | Escala o backend de 2 a 5 réplicas (detalhes abaixo). |
 | PodDisruptionBudget | `guess-game-backend` | Mantém ao menos 1 pod do backend disponível em interrupções voluntárias (drain de nó, por exemplo). |

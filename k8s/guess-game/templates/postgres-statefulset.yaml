@@ -57,9 +57,11 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
+          # pg_isready também falha enquanto o banco se recupera de uma queda; reiniciar nessa hora
+          # só atrasaria a recuperação. A liveness confere apenas se a porta aceita conexão.
           livenessProbe:
-            exec:
-              command: ["pg_isready", "-h", "127.0.0.1", "-U", {{ $auth.username | quote }}, "-d", {{ $auth.database | quote }}]
+            tcpSocket:
+              port: postgres
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 6

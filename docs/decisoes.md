@@ -40,6 +40,10 @@ O Postgres só aceita tráfego do backend e o backend só do frontend. Escolhi i
 
 Todos os pods rodam com usuário comum e atendem ao perfil `restricted` do Pod Security Standards. Escolhi isso para que uma falha na aplicação não dê acesso de root dentro do contêiner. No NGINX, liberei a porta 80 com um sysctl do próprio pod e montei volumes temporários nas pastas em que ele grava. Descartei trocar para a imagem `nginx-unprivileged`, que exigiria publicar outra imagem e mudar a porta.
 
+## Liveness e readiness com verificações diferentes
+
+A readiness pergunta à aplicação se ela pode atender (`/health`, `/healthz`, `pg_isready`), e a liveness só confere se a porta aceita conexão. Escolhi assim para que uma falha momentânea tire o pod do Service sem reiniciá-lo. O custo é que a liveness não percebe um processo travado que ainda aceita conexão; nesse caso o pod sai do Service pela readiness, mas o reinício é manual.
+
 ## Init containers
 
 O backend espera o Postgres com um init container, e o frontend espera o DNS do cluster resolver o Service do backend. Escolhi isso porque o backend conecta ao banco ao iniciar e cai se ele não estiver pronto. Descartei confiar só nos restarts do Kubernetes, que deixariam a primeira subida cheia de `CrashLoopBackOff` e reinícios.

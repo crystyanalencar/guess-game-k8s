@@ -53,9 +53,10 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 3
+          # Verificação diferente da readiness: só confere se o processo aceita conexão. Assim uma
+          # falha em /healthz tira o pod do Service, mas não o reinicia.
           livenessProbe:
-            httpGet:
-              path: /healthz
+            tcpSocket:
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
