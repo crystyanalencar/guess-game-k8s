@@ -125,7 +125,7 @@ kubectl run load-generator -n guess-game --image=crystyan/guess-backend:1.0.0 --
 
 A carga passa pelo frontend porque a NetworkPolicy do backend só aceita tráfego vindo dos pods do frontend; um pod avulso não alcançaria o Service do backend diretamente. Também é por esse caminho que o tráfego real chega ao backend.
 
-Resultado observado: CPU de 1% para 244% do request e réplicas de 2 para 5 em cerca de 40 s, com a carga distribuída entre os pods (cerca de 90 a 120m cada). Para encerrar a carga antes dos 180 s:
+Resultado observado: CPU de 1% para 181% do request com 2 réplicas, e o HPA foi direto para 5 (2 × 181 / 70 ≈ 5,2, arredondado para cima e limitado ao máximo). Com 5 réplicas a carga ficou distribuída entre os pods, entre 100% e 135% do request cada. Para encerrar a carga antes dos 180 s:
 
 ```bash
 kubectl delete pod load-generator -n guess-game
@@ -200,14 +200,21 @@ k3d cluster delete guess-game
 
 ## Evidências
 
-Prints da execução, em `docs/evidencias/`:
+**01. Jogo no navegador**, em `http://localhost:8080`, com um palpite respondido pelo backend:
 
-<!--
-01-jogo.png: o jogo funcionando no navegador, em http://localhost:8080
-02-recursos.png: saída de kubectl get pods,svc,hpa,pvc,gateway,httproute -n guess-game
-03-hpa-escalando.png: kubectl get hpa -w com a carga ligada, réplicas subindo até 5
-04-hpa-reduzindo.png: kubectl get hpa -w depois de parar a carga, réplicas voltando a 2
--->
+![Jogo funcionando](docs/evidencias/01-jogo.png)
+
+**02. Recursos do namespace** (`kubectl get pods,svc,hpa,pvc,gateway,httproute -n guess-game`):
+
+![Recursos do cluster](docs/evidencias/02-recursos.png)
+
+**03. HPA escalando** com a carga ligada (`kubectl get hpa -n guess-game -w`): CPU acima da meta de 70% e réplicas de 2 para 5:
+
+![HPA escalando](docs/evidencias/03-hpa-escalando.png)
+
+**04. HPA reduzindo** depois que a carga termina: CPU volta a 1% e, passada a janela de estabilização, as réplicas descem de 5 para 2:
+
+![HPA reduzindo](docs/evidencias/04-hpa-reduzindo.png)
 
 As decisões de projeto, com as falhas encontradas no caminho, estão em [docs/decisoes.md](docs/decisoes.md).
 
