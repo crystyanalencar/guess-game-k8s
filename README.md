@@ -16,21 +16,24 @@ kubectl get pods -n guess-game -w      # até tudo Running (1 a 2 min); Ctrl+C p
 
 Quando todos os pods estiverem `Running` e `Ready`, abra **http://localhost:8080**.
 
+> **Sem Helm**, como na máquina do curso (k3d v5.8.3, kubectl v1.34.5): no 4º comando, use `kubectl apply -f k8s/manifests/` no lugar do `helm install`. Os manifestos são gerados a partir do chart e produzem os mesmos objetos. Esse caminho foi testado com as versões da máquina do curso.
+
 - Não é preciso `--recurse-submodules`: o submódulo `app/` (código do jogo) só serve para construir as imagens. O deploy usa as imagens já publicadas no Docker Hub (`crystyan/guess-backend:1.0.0` e `crystyan/guess-frontend:1.0.0`, multi-arquitetura amd64/arm64), sem rebuild.
 - O `kubectl wait` espera o k3s instalar o Traefik e os tipos `Gateway` e `HTTPRoute`. Sem essa espera, a instalação falha com `no matches for kind "Gateway"`; basta esperar e repetir o comando.
-- Sem Helm: `kubectl apply -f k8s/manifests/` no lugar do `helm install`. Os manifestos são gerados a partir do chart e produzem os mesmos objetos.
 - Entradas reserva, que não passam pelo Gateway: o NodePort em http://localhost:30080, ou `kubectl port-forward svc/guess-game-frontend 8090:80 -n guess-game` e http://localhost:8090 (o comando fica em primeiro plano; use outro terminal para o resto).
 - Em cluster sem Gateway API: `helm install ... --set gateway.enabled=false` e uma das entradas reserva.
 - Porta 8080 ou 30080 da máquina ocupada: edite `ports` em `k8s/k3d-cluster.yaml` antes de criar o cluster, trocando só o número da esquerda (por exemplo, `8081:80`), e acesse a nova porta. Passar `--port` na linha de comando não substitui a porta do arquivo, soma-se a ela.
 
 ### Pré-requisitos (versões testadas)
 
-| Ferramenta | Versão |
-|---|---|
-| Docker | em execução (necessário ao k3d) |
-| k3d | v5.9.0 (usa k3s v1.35.5, fixado em `k8s/k3d-cluster.yaml`) |
-| kubectl | v1.35.12 |
-| Helm | v4.3.3 |
+| Ferramenta | Com Helm | Máquina do curso (sem Helm) |
+|---|---|---|
+| Docker | em execução (necessário ao k3d) | em execução |
+| k3d | v5.9.0 | v5.8.3 |
+| kubectl | v1.35.12 | v1.34.5 |
+| Helm | v4.3.3 | não usado |
+
+Nos dois casos o cluster usa k3s v1.35.5, fixado em `k8s/k3d-cluster.yaml`.
 
 ## Componentes instalados
 

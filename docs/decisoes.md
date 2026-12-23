@@ -54,7 +54,7 @@ O backend espera o Postgres com um init container, e o frontend espera o DNS do 
 
 ## Falhas que apareceram
 
-**Backend preso no Init.** Os pods do backend não saíam do `wait-for-postgres`. O `pg_isready` sem `-U` usa o usuário do processo, e o UID 10001 do contêiner não existe no `/etc/passwd` da imagem do Postgres, então ele respondia "no attempt" sem nem tentar conectar. Passei `-U` e `-d` explícitos.
+**Backend preso no Init.** Os pods do backend não saíam do `wait-for-postgres`. O `pg_isready` sem `-U` usa o usuário do processo, e o UID 10001 do contêiner não existe no `/etc/passwd` da imagem do Postgres, então ele respondia "no attempt" sem tentar conectar. Passei `-U` e `-d` explícitos.
 
 **Frontend reiniciava uma vez.** Na primeira subida o NGINX resolve o nome do backend ao iniciar, e o CoreDNS ainda estava subindo, então o contêiner encerrava e o Kubernetes o reiniciava. Criei o init container `wait-for-dns`, que espera o nome resolver.
 
