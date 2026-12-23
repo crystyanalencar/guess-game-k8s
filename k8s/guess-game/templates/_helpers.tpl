@@ -56,7 +56,16 @@ app.kubernetes.io/instance: {{ .ctx.Release.Name }}
 app.kubernetes.io/component: {{ .component }}
 {{- end }}
 
-{{/* Labels recomendadas completas (metadados dos recursos e do pod template). */}}
+{{/*
+Labels do pod template: só as que não mudam entre versões do chart. helm.sh/chart e
+app.kubernetes.io/version no template fariam todo bump do chart recriar todos os pods.
+*/}}
+{{- define "guess-game.podLabels" -}}
+{{ include "guess-game.selectorLabels" . }}
+app.kubernetes.io/part-of: {{ .ctx.Chart.Name }}
+{{- end }}
+
+{{/* Labels recomendadas completas (metadados dos recursos, fora do pod template). */}}
 {{- define "guess-game.labels" -}}
 helm.sh/chart: {{ include "guess-game.chart" .ctx }}
 {{ include "guess-game.selectorLabels" . }}

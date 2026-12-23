@@ -16,7 +16,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "guess-game.labels" (dict "ctx" . "component" "postgres") | nindent 8 }}
+        {{- include "guess-game.podLabels" (dict "ctx" . "component" "postgres") | nindent 8 }}
     spec:
       securityContext:
         {{- toYaml .Values.postgres.podSecurityContext | nindent 8 }}

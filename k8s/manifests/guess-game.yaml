@@ -8,7 +8,7 @@ metadata:
   name: guess-game-postgres
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: postgres
@@ -44,7 +44,7 @@ metadata:
   name: guess-game-backend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: backend
@@ -78,7 +78,7 @@ metadata:
   name: guess-game-backend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: backend
@@ -101,7 +101,7 @@ metadata:
   name: guess-game-postgres-auth
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: postgres
@@ -120,7 +120,7 @@ metadata:
   name: guess-game-postgres-schema
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: postgres
@@ -145,7 +145,7 @@ metadata:
   name: guess-game-backend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: backend
@@ -171,7 +171,7 @@ metadata:
   name: guess-game-frontend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: frontend
@@ -199,7 +199,7 @@ metadata:
   name: guess-game-postgres-headless
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: postgres
@@ -227,7 +227,7 @@ metadata:
   name: guess-game-postgres
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: postgres
@@ -253,7 +253,7 @@ metadata:
   name: guess-game-backend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: backend
@@ -269,16 +269,13 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: guess-game-1.4.0
         app.kubernetes.io/name: guess-game
         app.kubernetes.io/instance: guess-game
         app.kubernetes.io/component: backend
         app.kubernetes.io/part-of: guess-game
-        app.kubernetes.io/version: "1.0.0"
-        app.kubernetes.io/managed-by: Helm
       annotations:
-        # Muda quando a senha muda, forçando novo rollout (o backend lê a senha só ao iniciar).
-        checksum/secret: 2673aeed6e38754ea6d51dfa67304ccfaca45dee535ca38d067c08e81fc43c02
+        # Muda só quando a senha muda, forçando novo rollout (o backend lê a senha só ao iniciar).
+        checksum/secret: f0c7c0995ce6306760396b97d484d88d9a5a2c1fad7b101a9da7ea11786c4780
     spec:
       securityContext:
         runAsNonRoot: true
@@ -378,7 +375,7 @@ metadata:
   name: guess-game-frontend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: frontend
@@ -395,13 +392,10 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: guess-game-1.4.0
         app.kubernetes.io/name: guess-game
         app.kubernetes.io/instance: guess-game
         app.kubernetes.io/component: frontend
         app.kubernetes.io/part-of: guess-game
-        app.kubernetes.io/version: "1.0.0"
-        app.kubernetes.io/managed-by: Helm
     spec:
       securityContext:
         fsGroup: 101
@@ -500,7 +494,7 @@ metadata:
   name: guess-game-backend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: backend
@@ -533,7 +527,7 @@ metadata:
   name: guess-game-postgres
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: postgres
@@ -552,13 +546,10 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: guess-game-1.4.0
         app.kubernetes.io/name: guess-game
         app.kubernetes.io/instance: guess-game
         app.kubernetes.io/component: postgres
         app.kubernetes.io/part-of: guess-game
-        app.kubernetes.io/version: "1.0.0"
-        app.kubernetes.io/managed-by: Helm
     spec:
       securityContext:
         fsGroup: 70
@@ -655,7 +646,7 @@ metadata:
   name: guess-game
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: gateway
@@ -681,7 +672,7 @@ metadata:
   name: guess-game-frontend
   namespace: guess-game
   labels:
-    helm.sh/chart: guess-game-1.4.0
+    helm.sh/chart: guess-game-1.4.1
     app.kubernetes.io/name: guess-game
     app.kubernetes.io/instance: guess-game
     app.kubernetes.io/component: gateway

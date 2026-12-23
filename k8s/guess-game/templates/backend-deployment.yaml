@@ -17,10 +17,10 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "guess-game.labels" (dict "ctx" . "component" "backend") | nindent 8 }}
+        {{- include "guess-game.podLabels" (dict "ctx" . "component" "backend") | nindent 8 }}
       annotations:
-        # Muda quando a senha muda, forçando novo rollout (o backend lê a senha só ao iniciar).
-        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        # Muda só quando a senha muda, forçando novo rollout (o backend lê a senha só ao iniciar).
+        checksum/secret: {{ .Values.postgres.auth.password | toString | sha256sum }}
     spec:
       securityContext:
         {{- toYaml .Values.backend.podSecurityContext | nindent 8 }}
