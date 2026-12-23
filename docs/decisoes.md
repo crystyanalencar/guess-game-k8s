@@ -32,6 +32,10 @@ O banco é um StatefulSet de 1 réplica com volume em PVC (`local-path` do k3s).
 
 O backend escala de 2 a 5 réplicas por CPU, e o Deployment não declara `replicas` quando o HPA está ligado. Se declarasse, cada `helm upgrade` devolveria a contagem ao valor do chart, brigando com o HPA. Reduzi a janela de redução para 60 s (padrão de 300 s) para a demonstração não esperar cinco minutos.
 
+## Meta de CPU do HPA em 70%
+
+Comecei com 50%, o valor do exemplo da aula, e subi para 70% seguindo a recomendação do professor: com a meta baixa, a faixa de tolerância de 10% do HPA fica mais estreita em pontos de CPU e a contagem de réplicas reage a oscilações pequenas. Com 70% cada pod trabalha mais carregado antes de surgir outro, ao custo de menos folga para picos.
+
 ## NetworkPolicy
 
 O Postgres só aceita tráfego do backend e o backend só do frontend. Escolhi isso para que o banco e a API não sejam alcançáveis por qualquer pod do cluster. Não restringi saída (egress), porque os pods precisam do DNS do cluster.

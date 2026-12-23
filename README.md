@@ -107,7 +107,7 @@ O último comando só simula: ele verifica os pods contra o perfil `restricted`,
 
 ## Autoscaling (HPA)
 
-O HPA do backend usa CPU como métrica: alvo de 50% de utilização sobre o request de 100m de CPU de cada pod, entre 2 e 5 réplicas. Na redução há uma janela de estabilização de 60 s (o padrão do Kubernetes é 300 s). O Deployment do backend não declara `replicas` quando o HPA está ligado, para que o HPA seja o único dono da contagem.
+O HPA do backend usa CPU como métrica: alvo de 70% de utilização sobre o request de 100m de CPU de cada pod, entre 2 e 5 réplicas. Na redução há uma janela de estabilização de 60 s (o padrão do Kubernetes é 300 s). O Deployment do backend não declara `replicas` quando o HPA está ligado, para que o HPA seja o único dono da contagem.
 
 Para testar, em dois terminais:
 

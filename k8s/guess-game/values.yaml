@@ -125,7 +125,7 @@ backend:
     enabled: true
     minReplicas: 2
     maxReplicas: 5
-    targetCPUUtilizationPercentage: 50
+    targetCPUUtilizationPercentage: 70
     # Janela de estabilização antes de reduzir réplicas (padrão do Kubernetes: 300 s).
     scaleDownStabilizationSeconds: 60
 
