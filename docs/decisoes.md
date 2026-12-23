@@ -59,3 +59,5 @@ O backend espera o Postgres com um init container, e o frontend espera o DNS do 
 **Frontend reiniciava uma vez.** Na primeira subida o NGINX resolve o nome do backend ao iniciar, e o CoreDNS ainda estava subindo, então o contêiner encerrava e o Kubernetes o reiniciava. Criei o init container `wait-for-dns`, que espera o nome resolver.
 
 **Build amd64 do React passava de 10 minutos.** Na VM ARM, o `npm` do estágio de build rodava emulado para amd64. Fixei o estágio Node em `--platform=$BUILDPLATFORM`: o build roda na arquitetura nativa, e o resultado (HTML e JS) é igual nas duas.
+
+**Upgrade do chart reiniciava todos os pods.** Ao subir o chart para trocar a meta do HPA, o Postgres e os Deployments foram recriados, embora só o HPA tivesse mudado. As labels com a versão do chart (`helm.sh/chart`, `app.kubernetes.io/version`) estavam também no pod template, e o `checksum/secret` era calculado sobre o Secret inteiro, que carrega essas labels. Deixei no pod template só as labels estáveis e passei o checksum a depender apenas da senha. Testei: um `helm upgrade` com versão nova não recria nenhum pod.
